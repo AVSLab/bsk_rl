@@ -34,12 +34,12 @@ def test_access_binding_uses_registration_output():
         model.bind_rso_target(target)
 
 
-@pytest.mark.parametrize("value", [0, -2, float("nan")])
+@pytest.mark.parametrize("value", [0, -2, float("nan"), float("inf"), -float("inf")])
 def test_invalid_range_is_not_silently_ignored(value):
     model = object.__new__(SpaceToSpaceImagingDynModel)
     model.logger = Mock()
     with pytest.raises(ValueError, match="range"):
-        model.setup_imaging_target(imageTargetMaximumRange=value)
+        model.setup_rso_access(rsoTargetMaximumRange=value)
 
 
 @pytest.mark.parametrize("value", [0, -1, float("nan")])
