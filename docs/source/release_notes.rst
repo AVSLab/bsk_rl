@@ -14,6 +14,18 @@ Development - |version|
   target during a subsequent non-imaging action. See issue #233.
 * Add an ``AGENTS.md`` guide to help AI coding agents follow BSK-RL's conventions
   for code, tests, examples, and documentation. See issue #376.
+* Allow one satellite to image ground and RSO targets with separate pointing
+  tasks, combined observations and ID tasking, and shared partitioned storage.
+  See :doc:`the combined imaging notebook <examples/mixed_ground_space_imaging>`.
+
+  .. warning::
+
+    If an existing RSO imaging configuration sets ``imageTargetMaximumRange``, move
+    that value to ``rsoTargetMaximumRange`` to preserve the RSO range limit. The old
+    setting now applies only to ground imaging. RSO range is unlimited by default
+    (``-1``), including in RSO-only configurations. RSO imaging configurations with
+    a finite ground range and an unlimited RSO range emit a migration warning at reset.
+    
 * Add opt-in buffer-conditioned termination to :class:`~bsk_rl.act.Downlink` with
   ``variable_duration_downlink=True``. Downlink actions stop once storage is empty,
   subject to a configurable 10-second minimum when the buffer is empty at action
