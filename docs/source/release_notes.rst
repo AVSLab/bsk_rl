@@ -5,6 +5,10 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Allow one satellite to image ground and RSO targets with separate pointing
+  tasks, combined observations and ID tasking, and shared partitioned storage.
+  See :doc:`the combined imaging notebook <examples/mixed_ground_space_imaging>`.
+
 * Add opt-in buffer-conditioned termination to :class:`~bsk_rl.act.Downlink` with
   ``variable_duration_downlink=True``. Downlink actions stop once storage is empty,
   subject to a configurable 10-second minimum when the buffer is empty at action
