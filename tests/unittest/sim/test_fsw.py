@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+from Basilisk.architecture import messaging
 from Basilisk.fswAlgorithms import simpleInstrumentController
 from Basilisk.utilities import macros
 
@@ -86,6 +87,23 @@ class TestImagingFSWModel:
         fsw.locPoint = MagicMock(pHat_B=np.array([1.0, 0.0, 0.0]))
         fsw.satellite = MagicMock(dynamics=MagicMock(BP=np.identity(3)))
         assert (fsw.c_hat_P == np.array([1.0, 0.0, 0.0])).all()
+
+    def test_loc_point_reset_clears_device_cmd(self):
+        fsw = MagicMock()
+        fsw.simulator.sim_time_ns = macros.sec2nano(5.0)
+        fsw.satellite.name = "sat"
+        task = ImagingFSWModel.LocPointTask(fsw)
+        task.locPoint = MagicMock()
+        task.insControl = simpleInstrumentController.simpleInstrumentController()
+        task.insControl.controllerStatus = 1
+        cmd = messaging.DeviceCmdMsgPayload()
+        cmd.deviceCmd = 1
+        task.insControl.deviceCmdOutMsg.write(cmd, macros.sec2nano(4.0))
+
+        task.reset_for_action()
+
+        assert task.insControl.controllerStatus == 0
+        assert task.insControl.deviceCmdOutMsg.read().deviceCmd == 0
 
 
 class TestImagingTimeTolerance:
