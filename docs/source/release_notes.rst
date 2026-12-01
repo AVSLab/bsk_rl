@@ -5,6 +5,9 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Fix automatic patch releases after merging fork pull requests from external contributors. 
+  The release workflow now runs on pushes to ``develop`` and creates the tag that starts PyPI
+  publishing. See issue #379.
 * Clear ``insControl.deviceCmdOutMsg`` in
   :class:`~bsk_rl.sim.fsw.ImagingFSWModel.LocPointTask.reset_for_action` so a
   previously triggered instrument command does not stay high and image the prior
