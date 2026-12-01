@@ -5,6 +5,10 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Clear ``insControl.deviceCmdOutMsg`` in
+  :class:`~bsk_rl.sim.fsw.ImagingFSWModel.LocPointTask.reset_for_action` so a
+  previously triggered instrument command does not stay high and image the prior
+  target during a subsequent non-imaging action. See issue #233.
 * Add opt-in buffer-conditioned termination to :class:`~bsk_rl.act.Downlink` with
   ``variable_duration_downlink=True``. Downlink actions stop once storage is empty,
   subject to a configurable 10-second minimum when the buffer is empty at action
