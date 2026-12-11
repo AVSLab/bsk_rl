@@ -5,6 +5,10 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+Version 1.4.0
+-------------
+*Release Date: Dec. 11, 2026*
+
 * Fix automatic patch releases after merging fork pull requests from external contributors. 
   The release workflow now runs on pushes to ``develop`` and creates the tag that starts PyPI
   publishing. See issue #379.
