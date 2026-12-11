@@ -1,0 +1,630 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ground and RSO Imaging on One Satellite &mdash; BSK-RL v1.4.0 1.4.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=c3d4a9a6" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=9172181d"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Fault Environment Example" href="fault_environment.html" />
+    <link rel="prev" title="Mixed Ground and Space Imaging" href="mixed_environment.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search"  style="background: #CFB87C" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            BSK-RL v1.4.0
+              <img src="../_static/bsk_rl-logo.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Installation</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">Examples</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="index.html#environments">Environments</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="simple_environment.html">Getting Started</a></li>
+<li class="toctree-l3"><a class="reference internal" href="satellite_configuration.html">Satellite Configuration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="multiagent_envs.html">Multi-Agent Environments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mixed_environment.html">Mixed Ground and Space Imaging</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">Ground and RSO Imaging on One Satellite</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#Define-the-mixed-imager">Define the mixed imager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Define-the-target-models">Define the target models</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Configure-the-mission">Configure the mission</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Bind-scenarios-and-reward-channels">Bind scenarios and reward channels</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Construct-the-environment">Construct the environment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Reset-and-inspect-the-observation-and-action-spaces">Reset and inspect the observation and action spaces</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Step-until-a-scripted-task-completes">Step until a scripted task completes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Acquire-a-ground-target-by-ID">Acquire a ground target by ID</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Acquire-the-RSO-targets-by-ID">Acquire the RSO targets by ID</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Inspect-shared-storage-before-downlink">Inspect shared storage before downlink</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#Downlink-and-inspect-the-rewards">Downlink and inspect the rewards</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="fault_environment.html">Fault Environment Example</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fault_environment.html#Configure-Satellite-Pareameters">Configure Satellite Pareameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="communication_action.html">Broadcast Communication</a></li>
+<li class="toctree-l3"><a class="reference internal" href="cloud_environment.html">Cloud Environment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="index.html#earth-observation">Earth Observation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="index.html#rso-missions">RSO Missions</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="index.html#training">Training</a></li>
+<li class="toctree-l2"><a class="reference internal" href="index.html#benchmarks">Benchmarks</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../api_reference/index.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../publications.html">Publications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../citation.html">Citation</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/AVSLab/bsk_rl/">GitHub</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu"  style="background: #CFB87C" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">BSK-RL v1.4.0</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Examples</a></li>
+      <li class="breadcrumb-item active">Ground and RSO Imaging on One Satellite</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/examples/mixed_ground_space_imaging.ipynb.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="Ground-and-RSO-Imaging-on-One-Satellite">
+<h1>Ground and RSO Imaging on One Satellite<a class="headerlink" href="#Ground-and-RSO-Imaging-on-One-Satellite" title="Link to this heading"></a></h1>
+<p>This example configures <strong>one imager</strong> with ground and space-to-space imaging actions and observations. Two passive spacecraft serve as RSO targets. We task one ground target and both RSOs by ID, then downlink through their shared storage unit and transmitter.</p>
+<p>The nearby targets, permissive pointing tolerance, disabled RSO illumination gating, and ground-station elevation limit of -90 degrees keep this configuration demonstration short. They are demonstration settings rather than mission constraints. The ground scene retains spare candidates after acquisition so its observation continues to have upcoming opportunities.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClassVar</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">Basilisk.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">orbitalMotion</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">bsk_rl</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstellationTasking</span><span class="p">,</span> <span class="n">act</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">obs</span><span class="p">,</span> <span class="n">sats</span><span class="p">,</span> <span class="n">scene</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bsk_rl.scene.targets</span><span class="w"> </span><span class="kn">import</span> <span class="n">Target</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bsk_rl.sim</span><span class="w"> </span><span class="kn">import</span> <span class="n">dyn</span><span class="p">,</span> <span class="n">fsw</span>
+
+<span class="n">EPOCH</span> <span class="o">=</span> <span class="s2">"2026 OCT 01 00:00:00.000 (UTC)"</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/Users/lorenzzo/Local/repo_updates/issue_366/.venv_366/lib/python3.12/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
+  from .autonotebook import tqdm as notebook_tqdm
+</pre></div></div>
+</div>
+<section id="Define-the-mixed-imager">
+<h2>Define the mixed imager<a class="headerlink" href="#Define-the-mixed-imager" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ImagingSatellite</span></code> supplies ground opportunity selection and acquisition tracking. <code class="docutils literal notranslate"><span class="pre">SpaceToSpaceImagingDynModel</span></code> and <code class="docutils literal notranslate"><span class="pre">SpaceToSpaceImagingFSWModel</span></code> retain ground imaging and add RSO access and a separate pointing task. Composing <code class="docutils literal notranslate"><span class="pre">GroundStationDynModel</span></code> also enables downlink.</p>
+<p>The observation combines resource state, two ground-opportunity rows, and two RSO-candidate rows. RSO rows include a <code class="docutils literal notranslate"><span class="pre">valid</span></code> flag for empty candidate slots. The dictionary format makes these groups easy to inspect; use <code class="docutils literal notranslate"><span class="pre">obs_type=np.ndarray</span></code> for a flattened policy input.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Integer action</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>Charge</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>Downlink</p></td>
+</tr>
+<tr class="row-even"><td><p>2–3</p></td>
+<td><p>Image a ground candidate</p></td>
+</tr>
+<tr class="row-odd"><td><p>4–5</p></td>
+<td><p>Image an RSO candidate</p></td>
+</tr>
+</tbody>
+</table>
+<p>IDs and target objects can also select either imaging mode. ID dispatch works with either ordering of <code class="docutils literal notranslate"><span class="pre">Image</span></code> and <code class="docutils literal notranslate"><span class="pre">ImageRSO</span></code>; if both catalogues contain the same ID, pass a target object to disambiguate it.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">MixedImager</span><span class="p">(</span><span class="n">sats</span><span class="o">.</span><span class="n">ImagingSatellite</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Share the instrument, attitude controller, storage, and transmitter."""</span>
+
+    <span class="n">dyn_type</span> <span class="o">=</span> <span class="p">(</span><span class="n">dyn</span><span class="o">.</span><span class="n">SpaceToSpaceImagingDynModel</span><span class="p">,</span> <span class="n">dyn</span><span class="o">.</span><span class="n">GroundStationDynModel</span><span class="p">)</span>
+    <span class="n">fsw_type</span> <span class="o">=</span> <span class="n">fsw</span><span class="o">.</span><span class="n">SpaceToSpaceImagingFSWModel</span>
+    <span class="n">observation_spec</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">obs</span><span class="o">.</span><span class="n">Observation</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">obs</span><span class="o">.</span><span class="n">SatProperties</span><span class="p">(</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"storage_level_fraction"</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"battery_charge_fraction"</span><span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">obs</span><span class="o">.</span><span class="n">OpportunityProperties</span><span class="p">(</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"priority"</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"opportunity_open"</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="mi">60</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"opportunity_close"</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="mi">60</span><span class="p">),</span>
+            <span class="n">n_ahead_observe</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"ground_targets"</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">obs</span><span class="o">.</span><span class="n">RSOTargetProperties</span><span class="p">(</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"valid"</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"priority"</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"target_distance"</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="mf">1e3</span><span class="p">),</span>
+            <span class="nb">dict</span><span class="p">(</span><span class="n">prop</span><span class="o">=</span><span class="s2">"target_illumination_factor"</span><span class="p">),</span>
+            <span class="n">n_ahead_observe</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">]</span>
+    <span class="c1"># Integer indices: charge=0, downlink=1, ground candidates=2..3,</span>
+    <span class="c1"># RSO candidates=4..5.</span>
+    <span class="n">action_spec</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">act</span><span class="o">.</span><span class="n">Action</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">act</span><span class="o">.</span><span class="n">Charge</span><span class="p">(</span><span class="n">duration</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span>
+        <span class="n">act</span><span class="o">.</span><span class="n">Downlink</span><span class="p">(</span><span class="n">duration</span><span class="o">=</span><span class="mi">60</span><span class="p">),</span>
+        <span class="n">act</span><span class="o">.</span><span class="n">Image</span><span class="p">(</span><span class="n">n_ahead_image</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_duration</span><span class="o">=</span><span class="mi">30</span><span class="p">),</span>
+        <span class="n">act</span><span class="o">.</span><span class="n">ImageRSO</span><span class="p">(</span>
+            <span class="n">n_ahead_image</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">max_duration</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span>
+            <span class="n">min_pointing_hold_s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">require_illumination_during_hold</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">]</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Define-the-target-models">
+<h2>Define the target models<a class="headerlink" href="#Define-the-target-models" title="Link to this heading"></a></h2>
+<p>The passive RSO spacecraft propagate normally and expose only a drift action. They participate in the RSO scene without producing imaging rewards.</p>
+<p>For this short example, three ground candidates are placed below the imager at the initial epoch. The scene updates their planet-fixed positions after the simulator knows the Earth’s orientation and before ground access windows are calculated.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PassiveTarget</span><span class="p">(</span><span class="n">sats</span><span class="o">.</span><span class="n">Satellite</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Propagate a catalog spacecraft without giving it imaging actions."""</span>
+
+    <span class="n">dyn_type</span> <span class="o">=</span> <span class="n">dyn</span><span class="o">.</span><span class="n">RSOTargetDynModel</span>
+    <span class="n">fsw_type</span> <span class="o">=</span> <span class="n">fsw</span><span class="o">.</span><span class="n">FSWModel</span>
+    <span class="n">observation_spec</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">obs</span><span class="o">.</span><span class="n">Observation</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span><span class="n">obs</span><span class="o">.</span><span class="n">Time</span><span class="p">()]</span>
+    <span class="n">action_spec</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">act</span><span class="o">.</span><span class="n">Action</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span><span class="n">act</span><span class="o">.</span><span class="n">Drift</span><span class="p">(</span><span class="n">duration</span><span class="o">=</span><span class="mf">1e9</span><span class="p">)]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">DemoGroundTargets</span><span class="p">(</span><span class="n">scene</span><span class="o">.</span><span class="n">UniformTargets</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Place three ground candidates below the imager at the initial epoch."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">regenerate_targets</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">targets</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">Target</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"ground_</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="p">[</span><span class="n">orbitalMotion</span><span class="o">.</span><span class="n">REQ_EARTH</span> <span class="o">*</span> <span class="mf">1e3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
+                <span class="n">priority</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+        <span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">reset_post_sim_init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># Account for the realized Earth orientation. Access registration retains</span>
+        <span class="c1"># each position array, so update it before satellite windows are generated.</span>
+        <span class="n">imager</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">satellites</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">position_P</span> <span class="o">=</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">PN</span> <span class="o">@</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">r_BN_N</span>
+        <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">targets</span><span class="p">:</span>
+            <span class="n">target</span><span class="o">.</span><span class="n">r_LP_P</span><span class="p">[:]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">radius</span> <span class="o">*</span> <span class="n">position_P</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">position_P</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Configure-the-mission">
+<h2>Configure the mission<a class="headerlink" href="#Configure-the-mission" title="Link to this heading"></a></h2>
+<p>The imager has a <strong>total capacity of 5,000 bits</strong>. Each image contains 1,000 bits, and the shared transmitter drains data at 100 bits/s. The RSO catalogue explicitly binds each ID to a passive target spacecraft.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">imager</span> <span class="o">=</span> <span class="n">MixedImager</span><span class="p">(</span>
+    <span class="s2">"imager"</span><span class="p">,</span>
+    <span class="c1"># A dictionary keeps the two target observation groups easy to inspect.</span>
+    <span class="c1"># Use obs_type=np.ndarray to flatten them into a policy input vector.</span>
+    <span class="n">obs_type</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span>
+    <span class="n">sat_args</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
+        <span class="n">rN</span><span class="o">=</span><span class="p">[</span><span class="mf">7e6</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
+        <span class="n">vN</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">7500</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
+        <span class="n">oe</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">sigma_init</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
+        <span class="n">omega_init</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span>
+        <span class="n">wheelSpeeds</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+        <span class="n">imageAttErrorRequirement</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span>
+        <span class="n">instrumentBaudRate</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>  <span class="c1"># Image size [bits], for either imaging mode.</span>
+        <span class="n">transmitterBaudRate</span><span class="o">=-</span><span class="mi">100</span><span class="p">,</span>  <span class="c1"># Downlink [bits/s], shared across partitions.</span>
+        <span class="n">dataStorageCapacity</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span>  <span class="c1"># Total capacity, not capacity per partition.</span>
+        <span class="n">storageInit</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">batteryStorageCapacity</span><span class="o">=</span><span class="mf">1e9</span><span class="p">,</span>
+        <span class="n">storedCharge_Init</span><span class="o">=</span><span class="mf">1e9</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="n">catalog</span> <span class="o">=</span> <span class="n">scene</span><span class="o">.</span><span class="n">RSOTargetCatalog</span><span class="p">(</span>
+    <span class="p">(</span>
+        <span class="n">scene</span><span class="o">.</span><span class="n">RSOTarget</span><span class="p">(</span>
+            <span class="s2">"rso_a"</span><span class="p">,</span> <span class="s2">"debris_a"</span><span class="p">,</span> <span class="p">(</span><span class="mf">7e6</span> <span class="o">+</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">7500</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">priority</span><span class="o">=</span><span class="mi">2</span>
+        <span class="p">),</span>
+        <span class="n">scene</span><span class="o">.</span><span class="n">RSOTarget</span><span class="p">(</span>
+            <span class="s2">"rso_b"</span><span class="p">,</span> <span class="s2">"debris_b"</span><span class="p">,</span> <span class="p">(</span><span class="mf">7e6</span> <span class="o">+</span> <span class="mi">2000</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">7500</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">priority</span><span class="o">=</span><span class="mi">1</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="n">EPOCH</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Bind-scenarios-and-reward-channels">
+<h2>Bind scenarios and reward channels<a class="headerlink" href="#Bind-scenarios-and-reward-channels" title="Link to this heading"></a></h2>
+<p>The imager belongs to both scenes and both reward channels. Scenario participants also include the physical RSO target spacecraft; reward-channel assignments contain only the imager. <code class="docutils literal notranslate"><span class="pre">scenario_mapping</span></code> links each reward channel to its corresponding scene.</p>
+<p>Ground images earn their priority once on acquisition. For this example, RSO callbacks award <strong>90% of priority on acquisition and 10% on complete delivery</strong>. The generic RSO rewarder defaults to delivery-only credit; the 90/10 split is an explicit choice here.</p>
+<p>No custom reset or manual buffer allocation is needed. The library keeps one ground partition at index zero, followed by one named partition per RSO, within the same storage unit. All partitions share its total capacity.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">mixed_scene</span> <span class="o">=</span> <span class="n">scene</span><span class="o">.</span><span class="n">MixedScenario</span><span class="p">(</span>
+    <span class="n">scenarios</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"ground_scene"</span><span class="p">:</span> <span class="n">DemoGroundTargets</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
+        <span class="s2">"rso_scene"</span><span class="p">:</span> <span class="n">scene</span><span class="o">.</span><span class="n">RSOTargets</span><span class="p">(</span><span class="n">catalog</span><span class="p">,</span> <span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">]),</span>
+    <span class="p">},</span>
+    <span class="n">satellite_mapping</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"ground_scene"</span><span class="p">:</span> <span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+        <span class="s2">"rso_scene"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="o">*</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">satellite_name</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">catalog</span><span class="o">.</span><span class="n">targets</span><span class="p">),</span>
+        <span class="p">],</span>
+    <span class="p">},</span>
+<span class="p">)</span>
+
+<span class="n">mixed_reward</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">MixedReward</span><span class="p">(</span>
+    <span class="n">rewarders</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"ground_images"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">UniqueImageReward</span><span class="p">(),</span>
+        <span class="s2">"rso_images"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">RSOImageReward</span><span class="p">(</span>
+            <span class="n">acquisition_reward_fn</span><span class="o">=</span><span class="k">lambda</span> <span class="n">record</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="mf">0.9</span> <span class="o">*</span> <span class="n">target</span><span class="o">.</span><span class="n">priority</span><span class="p">,</span>
+            <span class="n">delivery_reward_fn</span><span class="o">=</span><span class="k">lambda</span> <span class="n">record</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">target</span><span class="o">.</span><span class="n">priority</span><span class="p">,</span>
+            <span class="n">quality_threshold</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">},</span>
+    <span class="n">satellite_mapping</span><span class="o">=</span><span class="p">{</span><span class="s2">"ground_images"</span><span class="p">:</span> <span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">],</span> <span class="s2">"rso_images"</span><span class="p">:</span> <span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">]},</span>
+    <span class="n">scenario_mapping</span><span class="o">=</span><span class="p">{</span><span class="s2">"ground_images"</span><span class="p">:</span> <span class="s2">"ground_scene"</span><span class="p">,</span> <span class="s2">"rso_images"</span><span class="p">:</span> <span class="s2">"rso_scene"</span><span class="p">},</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Construct-the-environment">
+<h2>Construct the environment<a class="headerlink" href="#Construct-the-environment" title="Link to this heading"></a></h2>
+<p>Only the imager has mixed actions. The two additional satellites are its passive RSO targets. The environment advances at most one second per step, making the capture and delivery boundaries easy to inspect.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">env</span> <span class="o">=</span> <span class="n">ConstellationTasking</span><span class="p">(</span>
+    <span class="n">satellites</span><span class="o">=</span><span class="p">[</span>
+        <span class="n">imager</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">(</span><span class="n">PassiveTarget</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">satellite_name</span><span class="p">)</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">catalog</span><span class="o">.</span><span class="n">targets</span><span class="p">),</span>
+    <span class="p">],</span>
+    <span class="n">scenario</span><span class="o">=</span><span class="n">mixed_scene</span><span class="p">,</span>
+    <span class="n">rewarder</span><span class="o">=</span><span class="n">mixed_reward</span><span class="p">,</span>
+    <span class="n">world_args</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">utc_init</span><span class="o">=</span><span class="n">EPOCH</span><span class="p">,</span> <span class="n">gsMinimumElevation</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">radians</span><span class="p">(</span><span class="o">-</span><span class="mi">90</span><span class="p">)),</span>
+    <span class="n">time_limit</span><span class="o">=</span><span class="mi">180</span><span class="p">,</span>
+    <span class="n">max_step_duration</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">sim_rate</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">log_level</span><span class="o">=</span><span class="s2">"ERROR"</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Reset-and-inspect-the-observation-and-action-spaces">
+<h2>Reset and inspect the observation and action spaces<a class="headerlink" href="#Reset-and-inspect-the-observation-and-action-spaces" title="Link to this heading"></a></h2>
+<p>The environment copies its configured participants and scenes. After reset, use the environment’s satellite and target objects. The printed partition names show the ground buffer and the two RSO buffers sharing one storage unit.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">seed</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="n">observations</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+<span class="n">imager</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">satellite</span> <span class="k">for</span> <span class="n">satellite</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">satellites</span> <span class="k">if</span> <span class="n">satellite</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"imager"</span><span class="p">)</span>
+<span class="n">stores</span> <span class="o">=</span> <span class="n">imager</span><span class="o">.</span><span class="n">data_store</span><span class="o">.</span><span class="n">data_stores</span>
+<span class="n">rso_scene</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">scenario</span><span class="o">.</span><span class="n">scenarios</span><span class="p">[</span><span class="s2">"rso_scene"</span><span class="p">]</span>
+<span class="n">ground</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">scenario</span><span class="o">.</span><span class="n">scenarios</span><span class="p">[</span><span class="s2">"ground_scene"</span><span class="p">]</span><span class="o">.</span><span class="n">targets</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">partitions</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+    <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storageUnit</span><span class="o">.</span><span class="n">storageUnitDataOutMsg</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">storedDataName</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Observation groups:"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Ground candidate rows:"</span><span class="p">)</span>
+<span class="n">pprint</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">][</span><span class="s2">"ground_targets"</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"RSO candidate rows:"</span><span class="p">)</span>
+<span class="n">pprint</span><span class="p">(</span><span class="n">observations</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">][</span><span class="s2">"rso_targets"</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Integer actions:"</span><span class="p">)</span>
+<span class="n">pprint</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">enumerate</span><span class="p">(</span><span class="n">imager</span><span class="o">.</span><span class="n">action_description</span><span class="p">)))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Shared storage partitions:"</span><span class="p">,</span> <span class="n">partitions</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+Observation groups: [&#39;sat_props&#39;, &#39;ground_targets&#39;, &#39;rso_targets&#39;]
+Ground candidate rows:
+{&#39;ground_targets_0&#39;: {&#39;opportunity_close_normd&#39;: 1.4230079841995078,
+                      &#39;opportunity_open_normd&#39;: np.float64(0.0),
+                      &#39;priority&#39;: 3.0},
+ &#39;ground_targets_1&#39;: {&#39;opportunity_close_normd&#39;: 1.4230079841995078,
+                      &#39;opportunity_open_normd&#39;: np.float64(0.0),
+                      &#39;priority&#39;: 3.0}}
+RSO candidate rows:
+{&#39;rso_targets_0&#39;: {&#39;priority&#39;: 2.0,
+                   &#39;target_distance&#39;: 1.0,
+                   &#39;target_illumination_factor&#39;: 0.0,
+                   &#39;valid&#39;: 1.0},
+ &#39;rso_targets_1&#39;: {&#39;priority&#39;: 1.0,
+                   &#39;target_distance&#39;: 2.0,
+                   &#39;target_illumination_factor&#39;: 0.0,
+                   &#39;valid&#39;: 1.0}}
+Integer actions:
+{0: &#39;action_charge&#39;,
+ 1: &#39;action_downlink&#39;,
+ 2: &#39;action_image_0&#39;,
+ 3: &#39;action_image_1&#39;,
+ 4: &#39;image_rso_0&#39;,
+ 5: &#39;image_rso_1&#39;}
+Shared storage partitions: [&#39;image_buffer&#39;, &#39;rso_f9ec1e33845a6f42682e0ef304bc4b6e&#39;, &#39;rso_3b64ca2a775eaf93edec3dce613b3749&#39;]
+</pre></div></div>
+</div>
+</section>
+<section id="Step-until-a-scripted-task-completes">
+<h2>Step until a scripted task completes<a class="headerlink" href="#Step-until-a-scripted-task-completes" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> continues the current action. The helper below starts each requested task once, keeps the passive spacecraft drifting, and records total storage usage while the simulation advances. Its step limit reports a failure if a demonstration task cannot finish.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">advance_until</span><span class="p">(</span><span class="n">action</span><span class="p">,</span> <span class="n">finished</span><span class="p">,</span> <span class="n">max_steps</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_steps</span><span class="p">):</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">terminated</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="n">satellite</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="p">(</span><span class="n">action</span> <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">satellite</span> <span class="ow">is</span> <span class="n">imager</span>
+                <span class="k">else</span> <span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">simulator</span><span class="o">.</span><span class="n">sim_time</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">satellite</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">satellites</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="nb">dict</span><span class="p">(</span>
+                <span class="n">time_s</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">simulator</span><span class="o">.</span><span class="n">sim_time</span><span class="p">),</span>
+                <span class="n">storage_bits</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storage_level</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">finished</span><span class="p">():</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">terminated</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="ow">or</span> <span class="n">truncated</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The example ended before completing its scripted task."</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"The scripted task </span><span class="si">{</span><span class="n">action</span><span class="si">!r}</span><span class="s2"> did not finish in </span><span class="si">{</span><span class="n">max_steps</span><span class="si">}</span><span class="s2"> steps."</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Acquire-a-ground-target-by-ID">
+<h2>Acquire a ground target by ID<a class="headerlink" href="#Acquire-a-ground-target-by-ID" title="Link to this heading"></a></h2>
+<p>This passes the ground target’s ID through the ordinary action builder. The acquisition is detected from an increase in the ground buffer, with no search through the RSO partitions.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">advance_until</span><span class="p">(</span><span class="n">ground</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">ground</span> <span class="ow">in</span> <span class="n">stores</span><span class="p">[</span><span class="s2">"ground_images"</span><span class="p">]</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">imaged</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Acquired ground target by ID:"</span><span class="p">,</span> <span class="n">ground</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="s2">"Ground acquisition reward:"</span><span class="p">,</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">rewarder</span><span class="o">.</span><span class="n">rewarders</span><span class="p">[</span><span class="s2">"ground_images"</span><span class="p">]</span><span class="o">.</span><span class="n">cum_reward</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+Acquired ground target by ID: ground_0_4976925184
+Ground acquisition reward: 3.0
+</pre></div></div>
+</div>
+</section>
+<section id="Acquire-the-RSO-targets-by-ID">
+<h2>Acquire the RSO targets by ID<a class="headerlink" href="#Acquire-the-RSO-targets-by-ID" title="Link to this heading"></a></h2>
+<p>The same action interface routes each RSO ID to <code class="docutils literal notranslate"><span class="pre">ImageRSO</span></code>. Switching modes cancels any previous acquisition hold and selects the RSO instrument command source. Each image is recorded only after a complete product has reached its target’s storage partition.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[10]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">target_id</span> <span class="ow">in</span> <span class="n">rso_scene</span><span class="o">.</span><span class="n">targets_by_id</span><span class="p">:</span>
+    <span class="n">advance_until</span><span class="p">(</span>
+        <span class="n">target_id</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">target_id</span><span class="o">=</span><span class="n">target_id</span><span class="p">:</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">target_id</span> <span class="o">==</span> <span class="n">target_id</span>
+            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">stores</span><span class="p">[</span><span class="s2">"rso_images"</span><span class="p">]</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">captures</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Acquired RSO target by ID:"</span><span class="p">,</span> <span class="n">target_id</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="s2">"RSO acquisition reward:"</span><span class="p">,</span>
+    <span class="n">env</span><span class="o">.</span><span class="n">rewarder</span><span class="o">.</span><span class="n">rewarders</span><span class="p">[</span><span class="s2">"rso_images"</span><span class="p">]</span><span class="o">.</span><span class="n">cum_reward</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+Acquired RSO target by ID: rso_a
+Acquired RSO target by ID: rso_b
+RSO acquisition reward: 2.7
+</pre></div></div>
+</div>
+</section>
+<section id="Inspect-shared-storage-before-downlink">
+<h2>Inspect shared storage before downlink<a class="headerlink" href="#Inspect-shared-storage-before-downlink" title="Link to this heading"></a></h2>
+<p>There should now be three 1,000-bit images: one in the ground buffer and one in each RSO partition. Their combined usage is 3,000 bits of the single 5,000-bit capacity.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[11]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">message</span> <span class="o">=</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storageUnit</span><span class="o">.</span><span class="n">storageUnitDataOutMsg</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<span class="n">pprint</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">storedDataName</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">storedData</span><span class="p">)))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Total storage [bits]:"</span><span class="p">,</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storage_level</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Storage fraction:"</span><span class="p">,</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storage_level_fraction</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+{&#39;image_buffer&#39;: 1000.0,
+ &#39;rso_3b64ca2a775eaf93edec3dce613b3749&#39;: 1000.0,
+ &#39;rso_f9ec1e33845a6f42682e0ef304bc4b6e&#39;: 1000.0}
+Total storage [bits]: 3000.0
+Storage fraction: 0.6
+</pre></div></div>
+</div>
+</section>
+<section id="Downlink-and-inspect-the-rewards">
+<h2>Downlink and inspect the rewards<a class="headerlink" href="#Downlink-and-inspect-the-rewards" title="Link to this heading"></a></h2>
+<p>Integer action <code class="docutils literal notranslate"><span class="pre">1</span></code> selects downlink. It drains the partitions through the shared transmitter. Partial RSO transmissions remain in the product ledger; delivery credit is awarded only when all bits of an image have left storage.</p>
+<p>Expected results are one ground image, two acquired and delivered RSO images, zero final storage, and cumulative rewards of <strong>3 for ground imaging and 3 for RSO imaging</strong>. The full sequence takes 40 simulated seconds in this configuration.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[12]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">advance_until</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storage_level</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+<span class="n">summary</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+    <span class="n">ground_images</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"ground_images"</span><span class="p">]</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">imaged</span><span class="p">),</span>
+    <span class="n">rso_captures</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"rso_images"</span><span class="p">]</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">captures</span><span class="p">),</span>
+    <span class="n">rso_deliveries</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"rso_images"</span><span class="p">]</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">deliveries</span><span class="p">),</span>
+    <span class="n">storage_partitions</span><span class="o">=</span><span class="n">partitions</span><span class="p">,</span>
+    <span class="n">peak_storage_bits</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"storage_bits"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">history</span><span class="p">),</span>
+    <span class="n">final_storage_bits</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">imager</span><span class="o">.</span><span class="n">dynamics</span><span class="o">.</span><span class="n">storage_level</span><span class="p">),</span>
+    <span class="n">reward_by_channel</span><span class="o">=</span><span class="p">{</span>
+        <span class="n">channel</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">rewarder</span><span class="o">.</span><span class="n">cum_reward</span><span class="p">[</span><span class="n">imager</span><span class="o">.</span><span class="n">name</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">rewarder</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">rewarder</span><span class="o">.</span><span class="n">rewarders</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">},</span>
+    <span class="n">elapsed_s</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">simulator</span><span class="o">.</span><span class="n">sim_time</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">pprint</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+{&#39;elapsed_s&#39;: 40.0,
+ &#39;final_storage_bits&#39;: 0.0,
+ &#39;ground_images&#39;: 1,
+ &#39;peak_storage_bits&#39;: 3000.0,
+ &#39;reward_by_channel&#39;: {&#39;ground_images&#39;: 3.0, &#39;rso_images&#39;: 3.0000000000000004},
+ &#39;rso_captures&#39;: 2,
+ &#39;rso_deliveries&#39;: 2,
+ &#39;storage_partitions&#39;: [&#39;image_buffer&#39;,
+                        &#39;rso_f9ec1e33845a6f42682e0ef304bc4b6e&#39;,
+                        &#39;rso_3b64ca2a775eaf93edec3dce613b3749&#39;]}
+</pre></div></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="mixed_environment.html" class="btn btn-neutral float-left" title="Mixed Ground and Space Imaging" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="fault_environment.html" class="btn btn-neutral float-right" title="Fault Environment Example" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Autonomous Vehicle Systems (AVS) Laboratory.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
