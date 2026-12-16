@@ -335,6 +335,15 @@ class SweepRiskField(Scenario):
         rb = np.sum(r * b_N, axis=1)
         disc = rb**2 - (np.sum(r * r, axis=1) - R_EARTH_M**2)
         hits = disc > 0.0
+        # A satellite that does not image all the time (one that also goes to
+        # the Sun to charge) says when it does: ``swath_on(t, r, v, sigma)``
+        # gives a boolean per sample. Without it the boresight would take,
+        # and be paid for, whatever ground it crosses on the way to the Sun
+        # and back. A sample it turns down breaks the swath like one that
+        # misses the Earth.
+        swath_on = getattr(satellite, "swath_on", None)
+        if swath_on is not None:
+            hits &= swath_on(t_s[idx], r, v_N[idx], sigma[idx])
         if not np.any(hits):
             return None
         s_int = -rb[hits] - np.sqrt(disc[hits])
