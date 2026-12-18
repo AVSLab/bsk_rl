@@ -12,6 +12,11 @@ Development - |version|
   commands after flight software publishes them. Earlier versions could apply
   less impulse than commanded, including missing short pulses on Basilisk 2.13.0.
 
+* Fix the phase offset between adjacent planes in
+  :class:`~bsk_rl.utils.orbital.walker_delta` to follow Walker's ``360 * f / t``
+  definition, and document ``rel_phasing`` as the Walker ``f`` parameter. See
+  issue #382.
+
 Version 1.4.0
 -------------
 *Release Date: Dec. 11, 2026*
