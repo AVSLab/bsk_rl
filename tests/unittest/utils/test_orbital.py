@@ -49,6 +49,38 @@ def classic_elements(a=0, e=0, i=0, Omega=0, omega=0, f=0):
     return oe
 
 
+class TestWalkerDelta:
+    @pytest.mark.parametrize(
+        "n_spacecraft,n_planes,rel_phasing",
+        [(24, 3, 0), (24, 3, 1), (24, 3, 2), (6, 3, 2), (12, 4, 3)],
+    )
+    def test_walker_pattern(self, n_spacecraft, n_planes, rel_phasing):
+        oes = orbital.walker_delta(
+            n_spacecraft=n_spacecraft,
+            n_planes=n_planes,
+            rel_phasing=rel_phasing,
+            altitude=500e3,
+            inc=56.0,
+        )
+        per_plane = n_spacecraft // n_planes
+        for idx, oe in enumerate(oes):
+            plane, slot = divmod(idx, per_plane)
+            expected_Omega = 360.0 * plane / n_planes
+            expected_u = (
+                360.0 * slot / per_plane + 360.0 * rel_phasing * plane / n_spacecraft
+            )
+            u = np.degrees(oe.omega + oe.f)
+            assert np.degrees(oe.Omega) == pytest.approx(expected_Omega)
+            assert (u - expected_u + 180) % 360 - 180 == pytest.approx(0, abs=1e-9)
+
+    def test_galileo_plane_offset(self):
+        oes = orbital.walker_delta(
+            n_spacecraft=24, n_planes=3, rel_phasing=1, altitude=23222e3, inc=56.0
+        )
+        assert np.degrees(oes[8].omega + oes[8].f) == pytest.approx(15.0)
+        assert np.degrees(oes[16].omega + oes[16].f) == pytest.approx(30.0)
+
+
 class TestWalkerDeltaArgs:
     @patch(
         "bsk_rl.utils.orbital.walker_delta",

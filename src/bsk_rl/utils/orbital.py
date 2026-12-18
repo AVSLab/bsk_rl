@@ -210,7 +210,9 @@ def walker_delta(
     Args:
         n_spacecraft: Number of spacecraft.
         n_planes: Number of orbital planes.
-        rel_phasing: [deg] Relative phasing between planes.
+        rel_phasing: Walker relative phasing parameter ``f``. Satellites in adjacent
+            planes are offset in argument of latitude by
+            ``360 * rel_phasing / n_spacecraft`` degrees.
         altitude: [m] Altitude above Earth's surface.
         inc: [deg] Inclination.
         clustersize: Number of spacecraft in each cluster.
@@ -239,7 +241,7 @@ def walker_delta(
         oe.Omega = np.radians(plane_num * 360.0 / n_planes % 360)
 
         # Set argument of periapsis using relative phasing
-        dPhi_rel = plane_num * rel_phasing * 360.0 / n_planes
+        dPhi_rel = plane_num * rel_phasing * 360.0 / n_spacecraft
         oe.omega = np.radians(dPhi_rel)
 
         # Define true anomoly using in-plane phasing
@@ -271,7 +273,8 @@ def walker_delta_args(
 
     Args:
         n_planes: Number of constellation planes.
-        rel_phasing: [deg] Relative phasing between planes. Defaults to 0.0.
+        rel_phasing: Walker relative phasing parameter ``f``. See
+            :class:`walker_delta`. Defaults to 0.0.
         altitude: [km] Orbit altitude above Earth's surface.
         inc: [deg] Orbit inclination
         randomize_true_anomaly: Add a random true anomaly phase shift that is the same
