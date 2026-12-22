@@ -5,6 +5,10 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Track which orbit estimates have reached the ground and which are still
+  onboard. The :doc:`ground catalog example <examples/ground_catalog>` shows
+  how a delayed downlink changes what operators know about a target.
+
 Version 1.4.0
 -------------
 *Release Date: Dec. 11, 2026*
