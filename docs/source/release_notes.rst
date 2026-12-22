@@ -5,6 +5,9 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Fix random orbit initialization with Basilisk 2.13.0 by sampling inclinations
+  between 0 and 180 degrees in ``random_orbit`` and ``random_circular_orbit``.
+
 Version 1.4.0
 -------------
 *Release Date: Dec. 11, 2026*
