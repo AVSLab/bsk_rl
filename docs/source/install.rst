@@ -14,6 +14,19 @@ BSK-RL is available on PyPi and can be installed with pip. Simply run
          $ pip install bsk-rl
 
 
+Basilisk compatibility with BSK-RL 1.4.0
+----------------------------------------
+Use Basilisk 2.12.2 with BSK-RL 1.4.0. Basilisk 2.13.0 can reject
+randomly generated orbits and miss short thruster pulses during reaction wheel
+desaturation. To install the tested combination, run
+
+.. code-block:: console
+
+   $ pip install "bsk-rl==1.4.0" "bsk==2.12.2"
+
+Earlier desaturation runs can apply less impulse than commanded even on
+Basilisk 2.12.2. Review results that depend on thruster-based wheel unloading.
+
 Editable Installation
 ---------------------
 #. Install the `Basilisk <http://hanspeterschaub.info/basilisk/Install.html>`_ spacecraft
