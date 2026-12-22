@@ -41,7 +41,17 @@ class CatalogEstimate:
     """Immutable estimate with original producer identity and information time.
 
     This record carries a position covariance, not a full orbit-estimation
-    covariance. Creating or forwarding it never implies a successful delivery.
+    covariance. Use a six-element J2000 state (position in m, velocity in m/s)
+    and a positive-definite 3x3 RTN position covariance in m². Convert inputs
+    before creating the estimate.
+
+    Attributes:
+        target_id: Object represented by the estimate.
+        source_id: Original producer, retained across forwarding hops.
+        update_id: Producer's identifier for this update.
+        solution_time_s: Information epoch used to compare updates.
+        state_epoch_s: Epoch of the propagated state, at or after solution time.
+        time_reference: Common origin and time scale for all times in seconds.
     """
 
     target_id: str
@@ -54,8 +64,6 @@ class CatalogEstimate:
     time_reference: str
     state_frame: str = "J2000"
     covariance_frame: str = "RTN"
-    state_units: tuple[str, str] = ("m", "m/s")
-    covariance_units: str = "m^2"
 
     def __post_init__(self) -> None:
         """Validate and detach all mutable input arrays."""
@@ -67,8 +75,6 @@ class CatalogEstimate:
             raise ValueError("Solution time must not exceed the state epoch")
         if self.state_frame != "J2000" or self.covariance_frame != "RTN":
             raise ValueError("Supported frames are J2000 state and RTN covariance")
-        if tuple(self.state_units) != ("m", "m/s") or self.covariance_units != "m^2":
-            raise ValueError("State and covariance must use the documented SI units")
         state = np.asarray(self.state, dtype=float)
         covariance = np.asarray(self.covariance_rtn, dtype=float)
         if state.shape != (6,) or covariance.shape != (3, 3):
@@ -94,12 +100,27 @@ class CatalogEstimate:
             "covariance_rtn",
             tuple(tuple(float(x) for x in row) for row in covariance),
         )
-        object.__setattr__(self, "state_units", ("m", "m/s"))
+
+
+def _decode_estimate(record: Mapping[str, Any]) -> CatalogEstimate:
+    """Read v1 records, including older payloads with explicit SI labels."""
+    fields = dict(record)
+    if (
+        tuple(fields.pop("state_units", ("m", "m/s"))) != ("m", "m/s")
+        or fields.pop("covariance_units", "m^2") != "m^2"
+    ):
+        raise ValueError("Expected SI units in catalog record")
+    return CatalogEstimate(**fields)
 
 
 @dataclass(frozen=True)
 class CatalogPacket:
-    """Frozen estimates and forwarding identity; contains no live catalog references."""
+    """Freeze estimates at creation time for delivery by a transport adapter.
+
+    Each state epoch must be at or before ``created_s``. After confirmed
+    delivery, transport can acknowledge ``catalog_revision`` on the sender.
+    A lost packet leaves both the receiver and the acknowledgment unchanged.
+    """
 
     sender_id: str
     created_s: float
@@ -143,13 +164,17 @@ class CatalogPacket:
         state = dict(state)
         if state.pop("schema") != "bsk-rl-catalog-packet-v1":
             raise ValueError("Unsupported catalog packet schema")
-        state["estimates"] = tuple(CatalogEstimate(**e) for e in state["estimates"])
+        state["estimates"] = tuple(_decode_estimate(e) for e in state["estimates"])
         return cls(**state)
 
 
 @dataclass(frozen=True)
 class CatalogEntry:
-    """Accepted estimate with receiver-local delivery and revision metadata."""
+    """Record a successful delivery at ``received_s`` on the local clock.
+
+    ``sender_id`` identifies the last hop. ``estimate.source_id`` identifies
+    the original producer. ``revision`` belongs to the receiving catalog.
+    """
 
     estimate: CatalogEstimate
     received_s: float
@@ -177,7 +202,7 @@ class GroundCatalog:
         initial_estimates: Iterable[CatalogEstimate] = (),
         initial_received_s: float = 0.0,
     ) -> None:
-        """Validate an explicit prior and retain it for episode resets.
+        """Initialize the first episode with optional estimates.
 
         Args:
             time_reference: Common reference for every time tag, such as
@@ -187,13 +212,33 @@ class GroundCatalog:
         """
         _name(time_reference, "time_reference")
         self._time_reference = time_reference
-        self._prior = CatalogPacket(
-            "common-prior", initial_received_s, tuple(initial_estimates), time_reference
+        self.reset(
+            initial_estimates=initial_estimates, initial_received_s=initial_received_s
         )
-        self.reset()
 
-    def reset(self) -> None:
-        """Clear deliveries and restore only the explicitly configured prior."""
+    def reset(
+        self,
+        *,
+        initial_estimates: Iterable[CatalogEstimate] = (),
+        initial_received_s: float = 0.0,
+        time_reference: str | None = None,
+    ) -> None:
+        """Start empty unless the caller supplies this episode's estimates.
+
+        Call after the scenario has sampled its targets. Reset transport's
+        outstanding packets and acknowledgment counters separately.
+
+        Args:
+            initial_estimates: Estimates available for the new target set.
+            initial_received_s: Time when all supplied estimates are available.
+            time_reference: New episode origin and scale, if changed.
+        """
+        reference = self.time_reference if time_reference is None else time_reference
+        prior = CatalogPacket(
+            "common-prior", initial_received_s, tuple(initial_estimates), reference
+        )
+        self._time_reference = reference
+        self._prior = prior
         self._entries: dict[str, CatalogEntry] = {}
         self._revision = 0
         self._last_received_s = self._prior.created_s
@@ -214,7 +259,9 @@ class GroundCatalog:
 
         Validate the complete packet even if its estimates would all be stale.
         Failed or pending transfers must not call this method. Information time
-        remains unchanged by receipt or forwarding.
+        remains unchanged by receipt or forwarding. Receipt times must be
+        nondecreasing and at or after packet creation. Return the IDs updated
+        by this delivery.
         """
         received = _time(received_s, "received_s")
         if packet.time_reference != self.time_reference:
@@ -270,8 +317,6 @@ class GroundCatalog:
                 "time_reference",
                 "state_frame",
                 "covariance_frame",
-                "state_units",
-                "covariance_units",
             )
             if (
                 not isinstance(predicted, CatalogEstimate)
@@ -324,7 +369,7 @@ class GroundCatalog:
 
     @classmethod
     def from_state_dict(cls, state: Mapping[str, Any]) -> GroundCatalog:
-        """Restore validated committed entries and the original reset prior."""
+        """Restore validated committed entries and the current episode prior."""
         if state["schema"] != "bsk-rl-ground-catalog-v1":
             raise ValueError("Unsupported ground catalog schema")
         prior = CatalogPacket.from_dict(state["prior"])
@@ -343,7 +388,7 @@ class GroundCatalog:
             raise ValueError("Invalid restored revision or receipt time")
         entries = {}
         for row in state["entries"]:
-            estimate = CatalogEstimate(**row["estimate"])
+            estimate = _decode_estimate(row["estimate"])
             created = _time(row["packet_created_s"], "packet_created_s")
             CatalogPacket(row["sender_id"], created, (estimate,), result.time_reference)
             received = _time(row["received_s"], "received_s")

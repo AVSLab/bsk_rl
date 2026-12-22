@@ -1,8 +1,5 @@
 """Native scheduling smoke for a catalog adapter, without sensor/link physics."""
 
-from pathlib import Path
-from runpy import run_path
-
 from Basilisk.architecture import sysModel
 from Basilisk.utilities import SimulationBaseClass, macros
 
@@ -62,12 +59,27 @@ def test_catalog_ingestion_runs_on_native_clock_after_delivery_event():
     assert onboard.snapshot()["61"].received_s == 3
 
 
-def test_public_information_flow_example():
-    example = Path(__file__).resolve().parents[3] / "examples" / "ground_catalog.py"
-    result = run_path(str(example))["run_example"]()
-    assert result == {
-        "ground_revision": 3,
-        "B_solution_time_s": 25.0,
-        "B_receipt_time_s": 40.0,
-        "original_source": "telescope-1",
-    }
+def test_two_station_example(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "examples"))
+    import ground_catalog_demo as demo
+
+    first, second, report, last = demo.run()
+    assert not demo.in_contact("B", "West", first["end"])
+    assert not first["catalogs"]["B"]
+    assert not demo.in_contact("A", "West", second["end"])
+    assert second["changed"] == ("1", "2")
+    assert report["changed"] == last["changed"] == ("2",)
+    assert report["catalogs"]["A"]["2"].estimate.source_id == "A"
+    assert last["station"] == "East"
+    onboard = last["catalogs"]["A"]
+    assert onboard["1"] == first["catalogs"]["A"]["1"]
+    assert onboard["2"].estimate == report["catalogs"]["Ground"]["2"].estimate
+    assert onboard["2"].estimate.source_id == "B"
+    assert onboard["2"].estimate.solution_time_s < onboard["2"].received_s
+
+    interrupted = demo.Demo()
+    interrupted.image("A", "1")
+    assert interrupted.transfer("A", "West", direction="downlink", rate=1) is None
+    assert not interrupted.catalogs["Ground"].snapshot()

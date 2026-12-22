@@ -36,10 +36,14 @@ def test_prior_is_actual_knowledge_and_reset_removes_deliveries():
     assert ground.snapshot()["61"].estimate == prior
     assert ground.revision == 1
     ground.ingest(packet(estimate()), received_s=21)
-    ground.reset()
-    assert ground.snapshot()["61"].estimate == prior
+    next_prior = estimate(target="77", solution=0, time_reference="episode two")
+    ground.reset(initial_estimates=[next_prior], time_reference="episode two")
+    assert list(ground.snapshot()) == ["77"]
+    assert ground.snapshot()["77"].estimate == next_prior
     assert ground.revision == 1
-    assert GroundCatalog(time_reference=REF).snapshot() == {}
+    ground.reset()
+    assert ground.snapshot() == {}
+    assert ground.revision == 0
 
 
 def test_newest_information_wins_per_target_not_state_or_receipt_time():
@@ -137,8 +141,6 @@ def test_records_snapshots_and_serialized_copies_do_not_alias():
         {"covariance_rtn": np.diag([-1, 1, 1])},
         {"state_frame": "ITRF"},
         {"covariance_frame": "J2000"},
-        {"state_units": ("km", "km/s")},
-        {"covariance_units": "km^2"},
     ],
 )
 def test_estimate_rejects_invalid_contract(change):
@@ -259,7 +261,7 @@ def test_json_roundtrip_committed_state_and_reset_prior():
     p = ground.make_packet(sender_id="ground", created_s=22)
     assert CatalogPacket.from_dict(json.loads(json.dumps(p.to_dict()))) == p
     restored.reset()
-    assert restored.snapshot()["61"].estimate == prior
+    assert restored.snapshot() == {}
     assert ground.snapshot()["61"].estimate.solution_time_s == 10
     empty = GroundCatalog(time_reference=REF)
     assert (
@@ -297,3 +299,61 @@ def test_restore_rejects_inconsistent_committed_state(change):
     change(state)
     with pytest.raises(ValueError):
         GroundCatalog.from_state_dict(state)
+
+
+@pytest.mark.parametrize("field", ["state_units", "covariance_units"])
+def test_legacy_packet_units(field):
+    original = packet(estimate())
+    encoded = json.loads(json.dumps(original.to_dict()))
+    row = encoded["estimates"][0]
+    assert field not in row
+    row.update(state_units=["m", "m/s"], covariance_units="m^2")
+    assert CatalogPacket.from_dict(encoded) == original
+    row[field] = "km"
+    with pytest.raises(ValueError, match="SI units"):
+        CatalogPacket.from_dict(encoded)
+
+
+def test_invalid_reset_does_not_discard_committed_entries():
+    catalog = GroundCatalog(time_reference=REF)
+    catalog.ingest(packet(estimate()), received_s=22)
+    before = catalog.state_dict()
+    with pytest.raises(ValueError):
+        catalog.reset(initial_estimates=[estimate(solution=3)])
+    assert catalog.state_dict() == before
+
+
+def test_relay_preserves_source_across_independent_catalogs():
+    prior = estimate(source="initial-catalog", solution=0)
+    ground = GroundCatalog(time_reference=REF, initial_estimates=[prior])
+    spacecraft_a = GroundCatalog(time_reference=REF, initial_estimates=[prior])
+    spacecraft_b = GroundCatalog(time_reference=REF, initial_estimates=[prior])
+    operator, telescope_scheduler = ground, ground
+
+    # A's local estimator reports an observation-derived solution.
+    spacecraft_a.ingest(
+        CatalogPacket("spacecraft-A", 10, (estimate(),), REF),
+        received_s=10,
+    )
+    assert ground.snapshot()["61"].estimate.solution_time_s == 0
+    spacecraft_packet = spacecraft_a.make_packet(sender_id="spacecraft-A", created_s=11)
+    # A pending or failed radio transfer does not call ground.ingest().
+    ground.ingest(spacecraft_packet, received_s=20)  # successful radio delivery
+
+    # A telescope processing adapter submits an estimate through the same API.
+    telescope_packet = CatalogPacket(
+        "telescope-network", 30, (estimate(source="telescope-1", solution=25),), REF
+    )
+    ground.ingest(telescope_packet, received_s=32)
+    assert operator.revision == telescope_scheduler.revision
+    assert spacecraft_b.snapshot()["61"].estimate.solution_time_s == 0
+
+    uplink = ground.make_packet(sender_id="ground", created_s=35)
+    # The transport adapter calls this only after B's successful reception.
+    spacecraft_b.ingest(uplink, received_s=40)
+    entry = spacecraft_b.snapshot()["61"]
+    assert entry.estimate.source_id == "telescope-1"  # original producer retained
+    assert entry.sender_id == "ground"  # most recent forwarding hop
+    assert ground.revision == 3
+    assert entry.estimate.solution_time_s == 25
+    assert entry.received_s == 40

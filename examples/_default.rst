@@ -32,6 +32,7 @@ RSO Missions
    :maxdepth: 1
 
    rso_inspection
+   ground_catalog
    space_to_space_rso_imaging
 
 Training
