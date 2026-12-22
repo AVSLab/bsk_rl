@@ -12,7 +12,7 @@ class TestRandomOrbit:
     @pytest.mark.repeat(10)
     def test_random_orbit(self):
         oe = orbital.random_orbit(i=None, Omega=None, omega=None, f=None)
-        assert -np.pi <= oe.i <= np.pi
+        assert 0 <= oe.i <= np.pi
         assert 0 <= oe.Omega <= 2 * np.pi
         assert 0 <= oe.omega <= 2 * np.pi
         assert 0 <= oe.f <= 2 * np.pi
@@ -20,9 +20,15 @@ class TestRandomOrbit:
     @pytest.mark.repeat(10)
     def test_random_circular_orbit(self):
         oe = orbital.random_circular_orbit(i=None, Omega=None, f=None)
-        assert -np.pi <= oe.i <= np.pi
+        assert 0 <= oe.i <= np.pi
         assert 0 <= oe.Omega <= 2 * np.pi
         assert 0 <= oe.f <= 2 * np.pi
+
+    def test_sampled_inclinations(self, monkeypatch):
+        rng = np.random.RandomState(1)
+        monkeypatch.setattr(np.random, "uniform", rng.uniform)
+        for _ in range(32):
+            assert 0 <= orbital.random_orbit().i <= np.pi
 
     def test_repeatable(self):
         np.random.seed(0)
