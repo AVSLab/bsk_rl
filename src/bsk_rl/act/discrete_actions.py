@@ -8,7 +8,7 @@ import numpy as np
 from Basilisk.utilities import macros as mc
 from gymnasium import spaces
 
-from bsk_rl.act.actions import Action, ActionBuilder
+from bsk_rl.act.actions import Action, ActionBuilder, ActionNotHandled
 
 if TYPE_CHECKING:  # pragma: no cover
     from bsk_rl.sats import Satellite
@@ -63,12 +63,14 @@ class DiscreteActionBuilder(ActionBuilder):
         """
         super().__init__(satellite)
         self.prev_action_key = None
+        self._prev_action = None
         self.hybrid = any([act.hybrid for act in self.action_spec])
 
     def reset_post_sim_init(self) -> None:
         """Clear the previous action key after simulator initialization."""
         super().reset_post_sim_init()
         self.prev_action_key = None
+        self._prev_action = None
 
     @property
     def action_space(self) -> spaces.Discrete | spaces.Tuple:
@@ -91,49 +93,100 @@ class DiscreteActionBuilder(ActionBuilder):
                 actions.extend([f"{act.name}_{i}" for i in range(act.n_actions)])
         return actions
 
-    def set_action(self, action: Union[int, tuple[int, float]]) -> None:
-        """Set an action by global index, with an optional continuous parameter.
+    def set_action(self, action: Any) -> None:
+        """Set a selection with an optional hybrid parameter.
 
-        If the action is not an integer, the satellite will attempt to call ``set_action_override``
-        for each action, in order, until one works.
-
-        Hybrid actions receive ``(local_index, parameter)``. Other actions receive
-        only their local index, even when the overall action space is hybrid.
+        Non-integer targets are resolved before tasking. Unknown targets may be
+        declined with ``ActionNotHandled``; execution errors propagate. A string
+        identifying distinct targets is ambiguous and requires a target object.
+        Previous keys are forwarded only to the action that produced them, so
+        matching IDs in different modes cannot suppress a mode change. Hybrid
+        handlers receive the selection and continuous parameter as a tuple.
         """
-        action_index, parameter = clean_action(action, hybrid=self.hybrid)
-        for act in self.action_spec:
-            act._clear_action_events()
-        self.satellite.disable_timed_terminal_event()
-        if not np.issubdtype(type(action_index), np.integer):
-            logger.warning(
-                f"Action '{action_index}' is not an integer. Will attempt to use compatible set_action_override method."
-            )
+        action, parameter = clean_action(action, hybrid=self.hybrid)
+        override = not np.issubdtype(type(action), np.integer)
+        if override:
+            candidates, rejections = self._resolve_overrides(action)
+        else:
+            rejections = []
+            index = 0
             for act in self.action_spec:
-                payload = (action_index, parameter) if act.hybrid else action_index
-                try:
-                    self.prev_action_key = act.set_action_override(
-                        payload, prev_action_key=self.prev_action_key
-                    )
-                    return
-                except AttributeError:
-                    pass
-                except TypeError:
-                    pass
+                if index <= action < index + act.n_actions:
+                    candidates = [(act, action - index)]
+                    break
+                index += act.n_actions
             else:
-                raise ValueError(
-                    f"Action '{action_index}' is not an integer and no compatible set_action_override method found."
+                raise ValueError(f"Action index {action} out of range.")
+
+        simulator = self.satellite.simulator
+        deadline_name = getattr(self.satellite, "_timed_terminal_event_name", None)
+        previous_deadline = (
+            simulator.eventMap.get(deadline_name) if deadline_name is not None else None
+        )
+        for act, target in candidates:
+            setter = act.set_action_override if override else act.set_action
+            try:
+                key = setter(
+                    (target, parameter) if act.hybrid else target,
+                    prev_action_key=self.prev_action_key
+                    if self._prev_action is act
+                    else None,
                 )
-        offset = 0
+            except ActionNotHandled as error:
+                if not override:
+                    raise
+                rejections.append(str(error))
+                continue
+            # Each handler has its own event names. Only the previously accepted
+            # handler needs cleanup, and only after this selection succeeds.
+            if self._prev_action is not None and self._prev_action is not act:
+                self._prev_action._clear_action_events()
+            if (
+                previous_deadline is not None
+                and simulator.eventMap.get(deadline_name) is previous_deadline
+            ):
+                simulator.delete_event(deadline_name)
+            self.prev_action_key, self._prev_action = key, act
+            return
+        raise ValueError(
+            f"No compatible action can handle target {action!r}. "
+            + " ".join(rejections)
+        )
+
+    def _resolve_overrides(
+        self, action: Any
+    ) -> tuple[list[tuple["DiscreteAction", Any]], list[str]]:
+        """Collect candidate handlers and reject ambiguous targets before tasking."""
+        logger.debug(
+            "Resolving target override %r against the action specification.", action
+        )
+        candidates = []
+        rejections = []
+        unresolved = object()
+        first_target = unresolved
+        ambiguous = False
         for act in self.action_spec:
-            if offset <= action_index < offset + act.n_actions:
-                local_index = action_index - offset
-                payload = (local_index, parameter) if act.hybrid else local_index
-                self.prev_action_key = act.set_action(
-                    payload, prev_action_key=self.prev_action_key
-                )
-                return
-            offset += act.n_actions
-        raise ValueError(f"Action index {action_index} out of range.")
+            if not callable(getattr(act, "set_action_override", None)):
+                continue
+            resolve = getattr(act, "resolve_action_override", None)
+            if not callable(resolve):
+                candidates.append((act, action))
+                continue
+            try:
+                target = resolve(action)
+            except ActionNotHandled as error:
+                rejections.append(str(error))
+                continue
+            candidates.append((act, target))
+            if first_target is unresolved:
+                first_target = target
+            elif target is not first_target:
+                ambiguous = True
+        if ambiguous:
+            raise ValueError(
+                f"Ambiguous target {action!r}; pass a target object instead of its ID."
+            )
+        return candidates, rejections
 
 
 class DiscreteAction(Action):
@@ -149,7 +202,10 @@ class DiscreteAction(Action):
         Optionally, discrete actions may have a ``set_action_override`` function defined.
         If the action passed to the satellite is not an integer, the satellite will iterate
         over the ``action_spec`` and attempt to call ``set_action_override`` on each action
-        until one is successful.
+        until one is successful. Raise :class:`~bsk_rl.act.ActionNotHandled` before
+        changing state to decline a target; other errors propagate. An optional
+        ``resolve_action_override`` resolves targets before tasking, allowing
+        ambiguous IDs to be rejected without changing satellite state.
 
         Args:
             name: Name of the action.
@@ -375,6 +431,7 @@ class Downlink(DiscreteFSWAction):
 
     def reset_overwrite_previous(self) -> None:
         """Forget event state from the previous episode."""
+        super().reset_overwrite_previous()
         self._downlink_empty_event_name = None
         self._downlink_earliest_stop_time = None
 
@@ -416,7 +473,9 @@ class Downlink(DiscreteFSWAction):
         self._downlink_earliest_stop_time = (
             float(self.simulator.sim_time) + minimum_step
         )
-        self._downlink_empty_event_name = f"downlink_empty_{self.satellite.name}"
+        self._downlink_empty_event_name = (
+            f"downlink_empty_{self.satellite.name}_action_{self._action_id}"
+        )
         self.simulator.createNewEvent(
             self._downlink_empty_event_name,
             mc.sec2nano(self.satellite.fsw.fsw_rate),
@@ -472,7 +531,8 @@ class Image(DiscreteAction):
         taken, or when the target exits the field of regard.
 
         This action implements a ``set_action_override`` that allows a target to be tasked
-        based on the target's ID string or the Target object.
+        based on the target's ID string or the Target object. If an ID names both
+        a ground target and an RSO, pass the target object to disambiguate it.
 
         Args:
             n_ahead_image: Number of unimaged, along-track targets to consider.
@@ -619,7 +679,16 @@ class Image(DiscreteAction):
             if self._use_capture_time
             else {"max_duration": value}
         )
-        return self.image(target, prev_action_key, **kwargs)
+        return self.image(
+            self.resolve_action_override(target), prev_action_key, **kwargs
+        )
+
+    def resolve_action_override(self, action):
+        """Resolve a ground target without tasking, or decline another target type."""
+        try:
+            return self.satellite.parse_target_selection(action)
+        except (TypeError, ValueError) as error:
+            raise ActionNotHandled(str(error)) from error
 
 
 class Broadcast(DiscreteAction):

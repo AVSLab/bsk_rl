@@ -5,11 +5,35 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
-* Add :doc:`ground_catalog`: a reusable received-estimate catalog with immutable
-  packets, explicit information/propagation/receipt times, source provenance,
-  revision deltas, prediction callbacks, and committed-state serialization.
-  Transport, orbit estimation, and telescope physics remain separate.
+* Track which orbit estimates have reached the ground and which are still
+  onboard. The :doc:`ground catalog example <examples/ground_catalog>` shows
+  how a delayed downlink changes what operators know about a target.
 
+Version 1.4.0
+-------------
+*Release Date: Dec. 11, 2026*
+
+* Fix automatic patch releases after merging fork pull requests from external contributors. 
+  The release workflow now runs on pushes to ``develop`` and creates the tag that starts PyPI
+  publishing. See issue #379.
+* Clear ``insControl.deviceCmdOutMsg`` in
+  :class:`~bsk_rl.sim.fsw.ImagingFSWModel.LocPointTask.reset_for_action` so a
+  previously triggered instrument command does not stay high and image the prior
+  target during a subsequent non-imaging action. See issue #233.
+* Add an ``AGENTS.md`` guide to help AI coding agents follow BSK-RL's conventions
+  for code, tests, examples, and documentation. See issue #376.
+* Allow one satellite to image ground and RSO targets with separate pointing
+  tasks, combined observations and ID tasking, and shared partitioned storage.
+  See :doc:`the combined imaging notebook <examples/mixed_ground_space_imaging>`.
+
+  .. warning::
+
+    If an existing RSO imaging configuration sets ``imageTargetMaximumRange``, move
+    that value to ``rsoTargetMaximumRange`` to preserve the RSO range limit. The old
+    setting now applies only to ground imaging. RSO range is unlimited by default
+    (``-1``), including in RSO-only configurations. RSO imaging configurations with
+    a finite ground range and an unlimited RSO range emit a migration warning at reset.
+    
 * Add opt-in buffer-conditioned termination to :class:`~bsk_rl.act.Downlink` with
   ``variable_duration_downlink=True``. Downlink actions stop once storage is empty,
   subject to a configurable 10-second minimum when the buffer is empty at action
@@ -62,6 +86,15 @@ Development - |version|
 * Fix a bug where condensing ``NO_ACTION`` steps for sMDP discounting dropped the
   final observation and ``d_ts``, and could give the last super-action an empty
   reward. See issue #248.
+* Add :func:`~bsk_rl.utils.orbital.orbital_period` and use the satellite orbital
+  period for observation time normalization when ``norm`` is ``None``.
+  :class:`~bsk_rl.obs.Eclipse` supports this explicitly with ``norm=None``;
+  its default remains normalization in seconds. Also,
+  :class:`~bsk_rl.data.RSOInspectionReward` uses one orbital period when
+  ``min_time_for_completion`` is not set. Example and benchmark orbit metrics
+  use the satellite's calculated period; fixed-orbit example durations use
+  the period of their configured orbit. Cached orbital elements refresh with
+  simulation time so normalization follows changes to the orbit. See issue #225.
 * Fix a bug where extending an access opportunity window across a generation seam
   could leave the satellite's ``opportunities`` list out of close-time order, which
   corrupted ``bisect``-based opportunity lookups. See issue #205.

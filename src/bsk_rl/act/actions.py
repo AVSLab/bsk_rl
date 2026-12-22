@@ -13,6 +13,14 @@ if TYPE_CHECKING:  # pragma: no cover
     from bsk_rl.sim import Simulator
 
 
+class ActionNotHandled(ValueError):
+    """Decline an override target so another action may handle it.
+
+    Raise this only before changing satellite state. Errors while executing a
+    recognized target must propagate rather than trigger another action.
+    """
+
+
 def select_action_builder(satellite: "Satellite") -> "ActionBuilder":
     """Identify the proper action builder based on a satellite's action spec.
 
@@ -30,7 +38,6 @@ def select_action_builder(satellite: "Satellite") -> "ActionBuilder":
 
 
 class ActionBuilder(ABC, Resetable):
-
     def __init__(self, satellite: "Satellite") -> None:
         """Base class for all action builders.
 
@@ -40,12 +47,14 @@ class ActionBuilder(ABC, Resetable):
         self.satellite = satellite
         self.simulator: "Simulator"
         self.action_spec = deepcopy(self.satellite.action_spec)
-        for act in self.action_spec:
+        for action_id, act in enumerate(self.action_spec):
             act.link_satellite(self.satellite)
+            act._action_id = action_id
 
     def reset_overwrite_previous(self) -> None:
         """Perform any once-per-episode setup."""
-        for act in self.action_spec:
+        for action_id, act in enumerate(self.action_spec):
+            act._action_id = action_id
             act.reset_overwrite_previous()
 
     def reset_pre_sim_init(self) -> None:
@@ -93,6 +102,9 @@ class Action(ABC, Resetable):
             name: Name of the action.
         """
         self.name = name
+        # Assigned after the builder copies the action specification. One ID
+        # identifies a handler, even when it exposes several target slots.
+        self._action_id = None
         self.satellite: "Satellite"
         self.simulator: "Simulator"
 
@@ -117,7 +129,7 @@ class Action(ABC, Resetable):
         self.simulator = simulator  # already a proxy
 
     def _clear_action_events(self) -> None:
-        """Remove simulator events that should expire on the next action selection."""
+        """Remove events named for this handler when its task is replaced."""
         pass
 
     @abstractmethod
@@ -127,4 +139,4 @@ class Action(ABC, Resetable):
 
 
 __doc_title__ = "Backend"
-__all__ = ["ActionBuilder"]
+__all__ = ["ActionBuilder", "ActionNotHandled"]
