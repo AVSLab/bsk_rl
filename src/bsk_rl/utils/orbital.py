@@ -65,7 +65,7 @@ def random_orbit(
     circular orbit at 500 km altitude.
 
     Args:
-        i: [deg] Inclination, randomized in ``[-pi, pi]``.
+        i: [deg] Inclination, randomized between 0 and 180 degrees.
         a: [km] Semi-major axis.
         e: Eccentricity.
         Omega: [deg] LAN, randomized in ``[0, 2pi]``.
@@ -93,7 +93,7 @@ def random_orbit(
     oe = ClassicElements()
     oe.a = a * 1e3
     oe.e = e
-    oe.i = np.radians(i) if i is not None else np.random.uniform(-np.pi, np.pi)
+    oe.i = np.radians(i) if i is not None else np.random.uniform(0, np.pi)
     oe.Omega = (
         np.radians(Omega) if Omega is not None else np.random.uniform(0, 2 * np.pi)
     )
@@ -116,7 +116,7 @@ def random_circular_orbit(
     Parameters are fixed if specified and randomized if ``None``.
 
     Args:
-        i: [deg] Inclination, randomized in ``[-pi, pi]``.
+        i: [deg] Inclination, randomized between 0 and 180 degrees.
         alt: [km] Altitude above r_body.
         r_body: [km] Body radius, defaults to Earth's radius.
         Omega: [deg] LAN, randomized in ``[0, 2pi]``.

@@ -1,3 +1,4 @@
+from contextlib import closing
 from functools import partial
 from typing import ClassVar
 
@@ -293,15 +294,20 @@ class TestDesatAction:
             disable_env_checker=True,
         )
 
-    def test_desat_action(self):
-        env = self.make_env()
-        env.reset()
-        init_speeds = env.unwrapped.satellite.dynamics.wheel_speeds
-        for _ in range(4):
+    @pytest.mark.parametrize("seed", [0, 2])
+    def test_desat_action(self, seed):
+        with closing(self.make_env()) as env:
+            env.reset(seed=seed)
+            dynamics = env.unwrapped.satellite.dynamics
+            initial_speed = np.linalg.norm(dynamics.wheel_speeds)
             env.step(0)
-            current_speeds = env.unwrapped.satellite.dynamics.wheel_speeds
-            assert np.linalg.norm(current_speeds) < np.linalg.norm(init_speeds)
-            init_speeds = current_speeds
+            # A late command can lose the full pulse on Basilisk 2.13 and
+            # deliver only a fraction of it on 2.12.
+            assert np.linalg.norm(dynamics.wheel_speeds) < 0.75 * initial_speed
+            for _ in range(3):
+                env.step(0)
+            # Near zero the pointing controller can still move the wheels.
+            assert np.linalg.norm(dynamics.wheel_speeds) < 0.1 * initial_speed
 
     def test_desat_action_power_draw(self):
         env = self.make_env()
