@@ -24,6 +24,9 @@ desaturation. To install the tested combination, run
 
    $ pip install "bsk-rl==1.4.0" "bsk==2.12.2"
 
+For BSK-RL releases after 1.4.0 that include both fixes, follow the standard
+installation instructions above. You no longer need the Basilisk 2.12.2 pin.
+
 Earlier desaturation runs can apply less impulse than commanded even on
 Basilisk 2.12.2. Review results that depend on thruster-based wheel unloading.
 
