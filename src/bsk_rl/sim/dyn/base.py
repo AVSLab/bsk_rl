@@ -645,9 +645,16 @@ class BasicDynamicsModel(
         self.thrusterSet, self.thrFactory = aP.idealMonarc1Octet()
         thrModelTag = "ACSThrusterDynamics"
         self.thrFactory.addToSpacecraft(thrModelTag, self.thrusterSet, self.scObject)
-        self.simulator.AddModelToTask(
-            self.task_name, self.thrusterSet, ModelPriority=priority
+        # Read the flight software command at its write time, before the next
+        # spacecraft integration. A one-step pulse otherwise expires unread.
+        name = "ThrusterTask" + self.satellite.name
+        self.thruster_proc = self.simulator.CreateNewProcess(
+            "ThrusterProcess" + self.satellite.name, 50
         )
+        self.thruster_proc.addTask(
+            self.simulator.CreateNewTask(name, macros.sec2nano(self.dyn_rate))
+        )
+        self.simulator.AddModelToTask(name, self.thrusterSet, ModelPriority=priority)
 
     @default_args(thrusterPowerDraw=0.0)
     def setup_thruster_power(
