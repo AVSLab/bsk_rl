@@ -1,5 +1,6 @@
 """Lightweight passive RSO targets inside a real space-to-space imaging environment."""
 
+import logging
 from typing import ClassVar
 
 import numpy as np
@@ -14,6 +15,20 @@ TARGETS = {
     "debris": ((7e6 + 1000, 0, 0), (0, 7500, 0)),
     "uncooperative": ((7e6 + 2000, 0, 0), (0, 7500, 0)),
 }
+
+
+@pytest.fixture(autouse=True)
+def restore_logging(monkeypatch):
+    """Keep the environment's ERROR log level and handlers local to each test."""
+    logger = logging.getLogger("bsk_rl")
+    level = logger.level
+    monkeypatch.setattr(logger, "handlers", [])
+    try:
+        yield
+    finally:
+        logger.setLevel(level)
+        for handler in logger.handlers:
+            handler.close()
 
 
 class Camera(sats.Satellite):
@@ -144,15 +159,37 @@ def test_j2_targets_track_full_basilisk_targets():
 
 
 def camera_storage(env):
-    return next(sat for sat in env.satellites if sat.name == "camera_a").dynamics.storage_level
+    return next(
+        sat for sat in env.satellites if sat.name == "camera_a"
+    ).dynamics.storage_level
 
 
-def test_imaging_matches_full_targets():
+def capture_trace(env):
+    camera = next(sat for sat in env.satellites if sat.name == "camera_a")
+    return [(r.target_id, r.capture_time) for r in camera.fsw.rso_capture.records]
+
+
+@pytest.mark.parametrize("separated", [False, True])
+def test_imaging_matches_full_targets(monkeypatch, separated):
+    if separated:
+        monkeypatch.setitem(
+            TARGETS, "uncooperative", ((7e6 + 2000, 20, -15), (0, 7500, 0))
+        )
     full, light = make_env(None), make_env("j2")
     run(full, image=True)
     run(light, image=True)
     assert camera_storage(light) > 0
     assert camera_storage(light) == camera_storage(full)
+    # Equal storage alone can hide changes in target selection or capture time.
+    reference, actual = capture_trace(full), capture_trace(light)
+    assert reference
+    if separated:
+        assert actual == reference
+    else:
+        # Both targets start on the same line of sight. Small propagation
+        # differences can reverse the order of the two acquisition opportunities.
+        assert sorted(key for key, _ in actual) == sorted(key for key, _ in reference)
+        assert [t for _, t in actual] == [t for _, t in reference]
 
 
 def test_reset_repeats_episode():
@@ -190,3 +227,21 @@ def test_backend_selection():
 # [m] After 600 s from these states, J2 targets differ from full Basilisk targets
 # (degree-10 GGM03S gravity plus drag) by 14.0 m; two-body targets by 2.1 km.
 J2_TOLERANCE_M = 50.0
+
+
+def test_vizard_export_with_passive_target_first(tmp_path, monkeypatch):
+    from Basilisk.utilities import vizSupport
+
+    from bsk_rl.utils import vizard
+
+    if not vizSupport.vizFound:
+        pytest.skip("Basilisk built without Vizard")
+    monkeypatch.setattr(vizard, "VIZARD_PATH", str(tmp_path))
+    monkeypatch.setattr(vizard, "VIZINSTANCE", None)
+    env = make_env("j2", time_limit=5)
+    run(env)
+    bodies = env.simulator.vizMessenger.scData
+    assert [b.spacecraftName for b in bodies] == [s.name for s in env.satellites]
+    assert all(not b.parentSpacecraftName for b in bodies)
+    env.close()
+    assert any(path.stat().st_size for path in tmp_path.rglob("*.bin"))

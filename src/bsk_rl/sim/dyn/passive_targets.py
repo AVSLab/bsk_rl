@@ -65,7 +65,9 @@ class PassiveTargetPublisher(sysModel.SysModel):
             r = np.array([row[1] for row in rows])
             v = np.array([row[2] for row in rows])
             propagator = (
-                KeplerBatch(r, v) if mode == "two_body" else J2Batch(r, v, max_step_s=step)
+                KeplerBatch(r, v)
+                if mode == "two_body"
+                else J2Batch(r, v, max_step_s=step)
             )
             self.groups.append(([row[0] for row in rows], propagator))
         self._publish(0)
@@ -219,4 +221,8 @@ def rso_target_backend(mode: str = "j2"):
 
 
 __doc_title__ = "Lightweight RSO Targets"
-__all__ = ["LightweightRSOTargetDynModel", "PassiveTargetPublisher", "rso_target_backend"]
+__all__ = [
+    "LightweightRSOTargetDynModel",
+    "PassiveTargetPublisher",
+    "rso_target_backend",
+]

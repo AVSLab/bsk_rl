@@ -4,7 +4,7 @@ import logging
 import os
 from pathlib import Path
 from time import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from Basilisk.utilities import SimulationBaseClass
 from Basilisk.utilities import macros as mc
@@ -16,6 +16,13 @@ if TYPE_CHECKING:  # pragma: no cover
     from bsk_rl.sim.world import WorldModelABC
 
 logger = logging.getLogger(__name__)
+
+
+class _PassiveVizState(NamedTuple):
+    """Vizard unpacks (name, message) but also reads the first body's ModelTag."""
+
+    ModelTag: str
+    state_message: Any
 
 
 class Simulator(SimulationBaseClass.SimBaseClass):
@@ -121,7 +128,7 @@ class Simulator(SimulationBaseClass.SimBaseClass):
             viz_task_name,
             scList=[
                 (
-                    (sat.name, sat.dynamics.scObject.scStateOutMsg)
+                    _PassiveVizState(sat.name, sat.dynamics.scObject.scStateOutMsg)
                     if getattr(sat.dynamics, "passive_state_provider", False)
                     else sat.dynamics.scObject
                 )
