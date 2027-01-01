@@ -4,7 +4,7 @@ import logging
 import os
 from pathlib import Path
 from time import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from Basilisk.utilities import SimulationBaseClass
 from Basilisk.utilities import macros as mc
@@ -16,6 +16,13 @@ if TYPE_CHECKING:  # pragma: no cover
     from bsk_rl.sim.world import WorldModelABC
 
 logger = logging.getLogger(__name__)
+
+
+class _PassiveVizState(NamedTuple):
+    """Vizard unpacks (name, message) but also reads the first body's ModelTag."""
+
+    ModelTag: str
+    state_message: Any
 
 
 class Simulator(SimulationBaseClass.SimBaseClass):
@@ -119,10 +126,23 @@ class Simulator(SimulationBaseClass.SimBaseClass):
         self.vizInstance = vizSupport.enableUnityVisualization(
             self,
             viz_task_name,
-            scList=[sat.dynamics.scObject for sat in self.satellites],
+            scList=[
+                (
+                    _PassiveVizState(sat.name, sat.dynamics.scObject.scStateOutMsg)
+                    if getattr(sat.dynamics, "passive_state_provider", False)
+                    else sat.dynamics.scObject
+                )
+                for sat in self.satellites
+            ],
             **list_data,
             saveFile=str(saveFile),
         )
+
+        # vizSupport otherwise treats message tuples as body effectors attached to
+        # another spacecraft. Passive target messages are independent spacecraft.
+        for index, sat in enumerate(self.satellites):
+            if getattr(sat.dynamics, "passive_state_provider", False):
+                self.vizMessenger.scData[index].parentSpacecraftName = ""
 
         self.use_simple_earth = use_simple_earth
         if self.use_simple_earth:

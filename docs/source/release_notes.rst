@@ -5,6 +5,10 @@ Development - |version|
 -----------------------
 .. *Release Date: MMM. DD, YYYY*
 
+* Simulate large groups of drifting RSO targets with less overhead using
+  :func:`~bsk_rl.sim.dyn.passive_targets.rso_target_backend`. Choose two-body
+  or J2 propagation for passive targets. Full Basilisk dynamics remain the default.
+
 * Fix random orbit initialization with Basilisk 2.13.0 by sampling inclinations
   between 0 and 180 degrees in ``random_orbit`` and ``random_circular_orbit``.
 
