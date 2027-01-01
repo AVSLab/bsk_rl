@@ -123,7 +123,7 @@ def test_mixed_action_space_and_sample(mixed_builder):
 
     builder.set_action(action)
 
-    satellite.disable_timed_terminal_event.assert_called_once()
+    satellite.disable_timed_terminal_event.assert_not_called()
     assert builder.prev_action_key is not None
 
 

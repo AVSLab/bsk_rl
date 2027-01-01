@@ -185,11 +185,10 @@ class TestVariableDurationDownlink:
         assert elapsed >= 10.0
         assert elapsed < 100.0
 
-
     def test_downlink_event_is_removed_on_retask_and_reset(self):
         self.env.reset(seed=0)
         simulator = self.env.unwrapped.simulator
-        event_name = "downlink_empty_EO_empty_buffer"
+        event_name = "downlink_empty_EO_empty_buffer_action_0"
 
         self.env.step(0)
         assert event_name in simulator.eventMap

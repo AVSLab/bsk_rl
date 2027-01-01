@@ -1,39 +1,76 @@
-name: "Pull Request Closed"
+name: Release patch version
 
 on:
-  pull_request:
-    types:
-      - closed
-    branches:
-      - develop
-  workflow_dispatch:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bsk-rl-package-release
+  queue: max
 
 jobs:
-  if_merged:
-    if: github.event.pull_request.merged == true
+  release:
+    if: >-
+      github.repository == 'AVSLab/bsk_rl' &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      vars.RELEASE_BOT_LOGIN != '' &&
+      github.actor != vars.RELEASE_BOT_LOGIN
     runs-on: ubuntu-latest
+
     steps:
-      - name: Pull repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: develop
+          ref: refs/heads/develop
           fetch-depth: 0
-          token: ${{ secrets.BOT_ACCESS_TOKEN }}
+          persist-credentials: false
 
-      - name: Bump version
-        run: ./.github/workflows/version_bumper.sh ./pyproject.toml
-        id: bump
-
-      - name: Commit and push
+      - name: Prepare version commit and tag
+        id: prepare
+        env:
+          SOURCE_SHA: ${{ github.sha }}
         run: |
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+
+          existing=$(git log --first-parent -1 --format=%H \
+            --grep="^Release-Source: ${SOURCE_SHA}$")
+          if [[ -n "$existing" ]]; then
+            echo "This update was already released by $existing."
+            exit 0
+          fi
+
+          bash ./.github/workflows/version_bumper.sh ./pyproject.toml
+          version=$(awk -F '"' '/^version = "/ {print $2}' pyproject.toml)
+          tag="v$version"
+
           git config user.name "AVSlabBot"
           git config user.email "cuavslab@gmail.com"
-          git commit -a -m "[AUTO] Bump minor version number"
-          git push
+          git add -- pyproject.toml
+          git commit -m "[AUTO] Bump patch version to $version" \
+            -m "Release-Source: $SOURCE_SHA"
+          git tag -a "$tag" -m "Release v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Create tag
-        if: ${{ steps.bump.outputs.updated_version != '' }}
+      - name: Push version commit and tag
+        if: steps.prepare.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.BOT_ACCESS_TOKEN }}
+          BOT_LOGIN: ${{ vars.RELEASE_BOT_LOGIN }}
+          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
         run: |
-          git tag -a "v${{ steps.bump.outputs.updated_version }}" \
-            -m "Release v${{ steps.bump.outputs.updated_version }}"
-          git push --tags
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "BOT_ACCESS_TOKEN is unavailable to this job."
+            exit 1
+          fi
+
+          actual_login=$(gh api user --jq .login)
+          if [[ "$actual_login" != "$BOT_LOGIN" ]]; then
+            echo "BOT_ACCESS_TOKEN authenticates as $actual_login; expected $BOT_LOGIN."
+            exit 1
+          fi
+
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push --atomic --no-follow-tags origin HEAD:refs/heads/develop "refs/tags/$RELEASE_TAG"

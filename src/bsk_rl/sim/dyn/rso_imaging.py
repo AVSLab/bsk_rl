@@ -22,7 +22,11 @@ class RSOTargetDynModel(BasicDynamicsModel):
 
 
 class SpaceToSpaceImagingDynModel(ImagingDynModel):
-    """Imager with existing instrument, storage, transmitter, and RSO access.
+    """Ground and RSO imager sharing an instrument, storage, and transmitter.
+
+    Ground imaging access is retained; ``setup_rso_access`` adds spacecraft access
+    independently. ``imageTargetMaximumRange`` limits ground imaging;
+    ``rsoTargetMaximumRange`` independently limits RSO imaging.
 
     The Earth ellipsoid matches the AMOS and existing RSO inspection approximation:
     polar radius is 0.98 times equatorial radius. Range defaults to unlimited.
@@ -54,15 +58,26 @@ class SpaceToSpaceImagingDynModel(ImagingDynModel):
         """
         super().setup_transmitter(transmitterPacketSize=transmitterPacketSize, **kwargs)
 
-    @default_args(imageTargetMaximumRange=-1)
-    def setup_imaging_target(
-        self, imageTargetMaximumRange: float, priority=1900, **kwargs
+    def _setup_dynamics_objects(self, **kwargs) -> None:
+        super()._setup_dynamics_objects(**kwargs)
+        self.setup_rso_access(**kwargs)
+
+    @default_args(rsoTargetMaximumRange=-1)
+    def setup_rso_access(
+        self, rsoTargetMaximumRange: float, priority=1900, **kwargs
     ) -> None:
-        """Create per-imager access; explicitly honor an optional range [m]."""
-        if imageTargetMaximumRange != -1 and (
-            not np.isfinite(imageTargetMaximumRange) or imageTargetMaximumRange <= 0
+        """Create RSO access with its own maximum range [m]; -1 is unlimited."""
+        if rsoTargetMaximumRange != -1 and (
+            not np.isfinite(rsoTargetMaximumRange) or rsoTargetMaximumRange <= 0
         ):
             raise ValueError("RSO imaging range must be -1 (unlimited) or positive.")
+        if rsoTargetMaximumRange == -1:
+            # TODO: Remove this notice after users have had time to migrate.
+            self.logger.info(
+                "RSO imaging range is unlimited (rsoTargetMaximumRange=-1). "
+                "To retain a previous RSO range limit, move the value from "
+                "imageTargetMaximumRange to rsoTargetMaximumRange."
+            )
         self.targetLocation = spacecraftLocation.SpacecraftLocation()
         self.targetLocation.ModelTag = "rsoAccess" + self.satellite.name
         self.targetLocation.primaryScStateInMsg.subscribeTo(self.scObject.scStateOutMsg)
@@ -71,7 +86,7 @@ class SpaceToSpaceImagingDynModel(ImagingDynModel):
         )
         self.targetLocation.rEquator = self.world.planet.radEquator
         self.targetLocation.rPolar = self.world.planet.radEquator * 0.98
-        self.targetLocation.maximumRange = imageTargetMaximumRange
+        self.targetLocation.maximumRange = rsoTargetMaximumRange
         self.rso_access_messages = {}
         self.rso_partition_names = {}
         self.simulator.AddModelToTask(

@@ -209,6 +209,9 @@ class ImagingFSWModel(BasicFSWModel):
             self.fsw.dynamics.imagingTarget.Reset(self.fsw.simulator.sim_time_ns)
             self.locPoint.Reset(self.fsw.simulator.sim_time_ns)
             self.insControl.controllerStatus = 0
+            self.insControl.deviceCmdOutMsg.write(
+                messaging.DeviceCmdMsgPayload(), self.fsw.simulator.sim_time_ns
+            )
             return super().reset_for_action()
 
     @action
